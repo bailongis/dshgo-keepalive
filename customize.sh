@@ -5,7 +5,9 @@ ps -A -o PID,ARGS 2>/dev/null | while read -r pid args; do
   case "$args" in
     *dsh_keepalive*)
       case "$args" in
-        *customize.sh*|*service.sh*|*control.sh*|*uninstall.sh*) ;;
+        *customize.sh*) ;;
+        *control.sh*watch*) kill "$pid" 2>/dev/null ;;
+        *service.sh*|*control.sh*|*uninstall.sh*) ;;
         *) kill "$pid" 2>/dev/null ;;
       esac ;;
   esac

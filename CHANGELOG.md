@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.5.0
+- 适配 DSH Go 2.3.x 引擎自重启、手动停止与“直接启动本机引擎”模式：
+- 新增 `APP_RELAUNCH`（默认 1）：App 进程缺失时才拉起。
+- 新增 `ENGINE_RESTART`（默认 0）：App 存活但引擎掉线时默认不强制重启，避免与手动停止/引擎自更新/设置重启冲突；需要时可在 WebUI 打开。
+- watchdog 跟踪 App PID 变化重置宽限与失败计数，不再在引擎短暂重启时误杀。
+- 新增 `GRACE`（默认 180 秒）、`FAIL_THRESHOLD`（默认 2 次连续失败）、`PORT`（默认 3080）可配置。
+- 新增 `direct` 策略：无 PRoot/tawcroot 进程、仅监听端口时识别为直接引擎。
+- phantom 设置命令失败时写日志，便于排查 Android 17 限制。
+- WebUI 显示引擎端口、连续失败次数/阈值，并可修改端口、启动宽限与连续失败阈值。
+- watchdog 逻辑合并进 `control.sh watch`，减少重复代码。
+- 兼容旧 config.conf：缺失的新键使用默认值。
+
 ## v1.4.4
 - 修复 tawcroot 下把 watchdog 自身误判为引擎的问题：优先检查 3080 端口，再回退进程名。
 - 修复 strategyMatch 在 backend=auto 时误报“策略不匹配”。

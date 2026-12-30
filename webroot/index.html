@@ -21,7 +21,7 @@
   <section class="card status-card">
     <div class="status-top">
       <span id="badge" class="badge">读取中</span>
-      <span class="version">v1.4.4</span>
+      <span class="version">v1.5.0</span>
     </div>
 
     <div class="metrics">
@@ -77,6 +77,14 @@
           <small>只检测 libtawcroot 引擎，适合新运行时</small>
         </span>
       </label>
+      <label class="option">
+        <input type="radio" name="strategy" value="direct">
+        <span class="radio"></span>
+        <span class="option-text">
+          <b>直接引擎</b>
+          <small>只检测端口监听，无 PRoot/tawcroot 进程（2.x 开发者选项）</small>
+        </span>
+      </label>
     </div>
     <p class="note">切换策略只改变 watchdog 对引擎进程的检测方式，不会改动 DSH 的启动参数。</p>
   </section>
@@ -100,7 +108,17 @@
     </div>
 
     <div class="row">
-      <div class="row-text"><b>被清理后自动拉起</b><small>系统没有公开的 SwipeUpClean 白名单，靠 watchdog 补救</small></div>
+      <div class="row-text"><b>App 被清理后拉起</b><small>检测到 App 进程不存在时重新启动它（受自动检查控制）</small></div>
+      <label class="switch"><input id="appRelaunch" type="checkbox"><i></i></label>
+    </div>
+
+    <div class="row">
+      <div class="row-text"><b>引擎掉线自动重启</b><small>默认关闭；App 存活但引擎连续掉线时 force-stop 并重启，可能与手动停止/引擎自更新冲突</small></div>
+      <label class="switch"><input id="engineRestart" type="checkbox"><i></i></label>
+    </div>
+
+    <div class="row">
+      <div class="row-text"><b>前台启动放行</b><small>AppOps START_FOREGROUND 与 set-inactive（SwipeUpClean 近似保护）</small></div>
       <label class="switch"><input id="swipe" type="checkbox"><i></i></label>
     </div>
 
@@ -129,6 +147,33 @@
     <div class="kv"><span>phantom 当前值</span><b id="phantomSetting">—</b></div>
     <div class="kv"><span>max_phantom_processes</span><b id="maxPhantom">—</b></div>
     <div class="kv"><span>standby bucket</span><b id="bucket">—</b></div>
+    <div class="kv"><span>引擎端口</span><b id="portView">—</b></div>
+    <div class="kv"><span>连续失败</span><b id="failView">—</b></div>
+
+    <div class="row">
+      <div class="row-text"><b>引擎端口</b><small>默认 3080，按本机 DSH 引擎实际端口填写</small></div>
+      <div class="inline">
+        <input id="port" type="number" min="1" max="65535" step="1" inputmode="numeric">
+        <button id="savePort" class="mini" type="button">保存</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="row-text"><b>启动宽限</b><small>App 启动或 PID 变化后等待多久再判定引擎掉线（30–3600 秒）</small></div>
+      <div class="inline">
+        <input id="grace" type="number" min="30" max="3600" step="10" inputmode="numeric">
+        <span class="unit">秒</span>
+        <button id="saveGrace" class="mini" type="button">保存</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="row-text"><b>连续失败次数</b><small>连续几次检测不到引擎才重启（1–10，默认 2）</small></div>
+      <div class="inline">
+        <input id="failThreshold" type="number" min="1" max="10" step="1" inputmode="numeric">
+        <button id="saveFailThreshold" class="mini" type="button">保存</button>
+      </div>
+    </div>
 
     <div class="btns">
       <button id="apply" class="primary" type="button">应用全部</button>
@@ -144,7 +189,7 @@
     <p class="note">最近任务锁定由桌面或系统管理，模块无法替你点击；这里做的是 Doze、AppOps、active bucket 与掉线拉起。</p>
   </section>
 
-  <footer>本地模块 · <span id="ver">v1.4.4</span></footer>
+  <footer>本地模块 · <span id="ver">v1.5.0</span></footer>
 </div>
 <script src="app.js"></script>
 </body>

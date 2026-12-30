@@ -5,8 +5,8 @@
   const PKG = "io.github.ccch1mneyyy.dsh_app";
   const CTRL = "sh " + MOD + "/control.sh";
   const $ = (id) => document.getElementById(id);
-  const STRATEGY_LABEL = { auto: "自动", proot: "PRoot", tawcroot: "tawcroot" };
-  const BACKEND_LABEL = { none: "未检测到", auto: "自动（端口 3080）", proot: "PRoot", tawcroot: "tawcroot" };
+  const STRATEGY_LABEL = { auto: "自动", proot: "PRoot", tawcroot: "tawcroot", direct: "直接引擎" };
+  const BACKEND_LABEL = { none: "未检测到", auto: "自动（端口）", proot: "PRoot", tawcroot: "tawcroot", direct: "直接引擎（端口）" };
   let state = {};
 
   function toast(msg) {
@@ -107,8 +107,15 @@
     $("battery").checked = !!s.battery;
     $("swipe").checked = !!s.swipe;
     $("autocheck").checked = !!s.autocheck;
+    $("appRelaunch").checked = !!s.appRelaunch;
+    $("engineRestart").checked = !!s.engineRestart;
     $("interval").value = s.interval || 300;
     $("showAdvanced").checked = !!s.showAdvanced;
+    $("port").value = s.port || 3080;
+    $("grace").value = s.grace || 180;
+    $("failThreshold").value = s.failThreshold || 2;
+    $("portView").textContent = String(s.port || 3080);
+    $("failView").textContent = (s.failCount || 0) + " / " + (s.failThreshold || 2);
 
     $("phantomSetting").textContent = s.phantomSetting || "—";
     $("maxPhantom").textContent = s.maxPhantom || "—";
@@ -118,7 +125,7 @@
       " · bucket " + (s.bucket || "?") +
       " · phantom " + (s.phantomSetting || "?");
 
-    const locked = !!(s.swipe && s.battery && s.doze);
+    const locked = !!(s.swipe && s.battery && s.doze && s.appRelaunch);
     const lock = $("lock");
     lock.textContent = locked ? "已锁定" : "锁定";
     lock.classList.toggle("on", locked);
@@ -133,7 +140,7 @@
   }
 
   async function setLocked() {
-    const locked = !!(state.swipe && state.battery && state.doze);
+    const locked = !!(state.swipe && state.battery && state.doze && state.appRelaunch);
     if (locked) {
       await setKey("swipe", 0);
       toast("已关闭防清理锁定");
@@ -142,7 +149,8 @@
       await setKey("battery", 1);
       await setKey("doze", 1);
       await setKey("phantom", 1);
-      toast("已锁定：Doze、省电无限制、phantom 与自动拉起");
+      await setKey("app_relaunch", 1);
+      toast("已锁定：Doze、省电无限制、phantom、前台放行与 App 拉起");
     }
   }
 
@@ -158,7 +166,8 @@
   });
 
   [["phantom", "phantom"], ["doze", "doze"], ["battery", "battery"],
-   ["swipe", "swipe"], ["autocheck", "autocheck"]].forEach(([id, key]) => {
+   ["swipe", "swipe"], ["autocheck", "autocheck"],
+   ["appRelaunch", "app_relaunch"], ["engineRestart", "engine_restart"]].forEach(([id, key]) => {
     $(id).addEventListener("change", (e) => setKey(key, e.target.checked ? 1 : 0));
   });
 
@@ -175,6 +184,33 @@
     $("interval").value = v;
     await setKey("interval", v);
     toast("检查间隔已设为 " + v + " 秒");
+  });
+
+  $("savePort").addEventListener("click", async () => {
+    let v = parseInt($("port").value, 10);
+    if (!Number.isFinite(v)) v = 3080;
+    v = Math.max(1, Math.min(65535, v));
+    $("port").value = v;
+    await setKey("port", v);
+    toast("引擎端口已设为 " + v);
+  });
+
+  $("saveGrace").addEventListener("click", async () => {
+    let v = parseInt($("grace").value, 10);
+    if (!Number.isFinite(v)) v = 180;
+    v = Math.max(30, Math.min(3600, v));
+    $("grace").value = v;
+    await setKey("grace", v);
+    toast("启动宽限已设为 " + v + " 秒");
+  });
+
+  $("saveFailThreshold").addEventListener("click", async () => {
+    let v = parseInt($("failThreshold").value, 10);
+    if (!Number.isFinite(v)) v = 2;
+    v = Math.max(1, Math.min(10, v));
+    $("failThreshold").value = v;
+    await setKey("fail_threshold", v);
+    toast("连续失败次数已设为 " + v);
   });
 
   $("apply").addEventListener("click", async () => {

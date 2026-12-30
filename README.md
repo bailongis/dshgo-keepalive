@@ -13,7 +13,7 @@
 - 自动模式同时识别 `libproot.so` 与 `libtawcroot.so`，适合不确定当前容器的情况
 - PRoot 模式只检测 `libproot.so`；tawcroot 模式只检测 `libtawcroot.so`
 - watchdog 读取同一份策略，被清理后仍按所选后端判断引擎是否掉线
-- WebUI 改为白色主题；作者信息保留在 module.prop，界面只显示功能
+- WebUI 改为白色主题，去掉作者名，只保留功能信息
 
 ## v1.3 新增：WebUI 管理界面
 
@@ -60,7 +60,14 @@ SWIPE=1
 AUTOCHECK=1
 INTERVAL=300
 SHOW_ADVANCED=1
+APP_RELAUNCH=1
+ENGINE_RESTART=0
+PORT=3080
+GRACE=180
+FAIL_THRESHOLD=2
 ```
+
+> v1.5 起：`APP_RELAUNCH=1` 只在 App 进程缺失时拉起；`ENGINE_RESTART=0` 为默认保守值，App 存活但引擎掉线时不会 force-stop 重启（适合 DSH Go 2.x 手动停止引擎、远程主机、酒馆模式、引擎自更新等场景）。需要在引擎掉线时自动重启，可在 WebUI 打开“引擎掉线自动重启”。`GRACE` 是 App 启动或 PID 变化后的宽限秒数，`FAIL_THRESHOLD` 是连续失败次数，`PORT` 是引擎监听端口（默认 3080，直接引擎模式也靠它检测）。
 
 ## 升级
 
