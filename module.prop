@@ -1,7 +1,7 @@
 id=dsh_keepalive
 name=DSH Go Keep Alive
-version=1.5.0
-versionCode=10
+version=1.6.3
+versionCode=14
 author=bailongis
 updateJson=https://raw.githubusercontent.com/bailongis/dshgo-keepalive/main/update.json
-description=DSH Go 后台保活（适配 2.3.x）：支持 PRoot / tawcroot / 直接引擎，可配置端口、宽限与连续失败阈值；拆分 App 拉起与引擎重启，WebUI 管理 phantom、Doze、省电与掉线拉起；无法保证绝对不被系统杀死。
+description=DSH Go 后台保活 · 核验 UID 与端口、动态巡检、重启限流、暂停和设置还原。首次安装默认关闭全局 phantom 调整与引擎强制重启。

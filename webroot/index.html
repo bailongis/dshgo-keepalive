@@ -3,194 +3,60 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'">
 <title>DSH Go Keep Alive</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="wrap">
+<main class="wrap">
   <header class="hero">
-    <div class="hero-copy">
-      <span class="eyebrow">DSH GO</span>
-      <h1>后台保活</h1>
-      <p>让 App 和引擎在被系统清理后尽量回来</p>
-    </div>
-    <button id="lock" class="lock" type="button">锁定</button>
+    <div class="hero-copy"><span class="eyebrow">DSH GO　/　1.6.3</span>
+      <h1>后台保活</h1><p>监测本机引擎与应用进程</p></div>
+    <button id="preset" class="lock">一键保护</button>
   </header>
-
-  <section class="card status-card">
-    <div class="status-top">
-      <span id="badge" class="badge">读取中</span>
-      <span class="version">v1.5.0</span>
-    </div>
-
+  <div id="message" role="status" aria-live="polite" hidden></div>
+  <section class="card">
+    <div class="status-top"><span id="badge" class="badge">正在读取</span><button id="check" class="mini">立即检查</button></div>
     <div class="metrics">
-      <div class="metric">
-        <span>App</span>
-        <b id="app">—</b>
-      </div>
-      <div class="metric">
-        <span>引擎</span>
-        <b id="engine">—</b>
-      </div>
-      <div class="metric">
-        <span>Watchdog</span>
-        <b id="watchdog">—</b>
-      </div>
+      <div class="metric"><span>应用进程</span><b id="app">—</b></div>
+      <div class="metric"><span>本机引擎</span><b id="engine">—</b></div>
+      <div class="metric"><span>巡检服务</span><b id="watch">—</b></div>
     </div>
-
-    <div class="backend-row">
-      <span>运行后端</span>
-      <b id="backend">—</b>
-    </div>
-    <div id="meta" class="meta">—</div>
+    <div class="backend-row"><span>运行后端</span><b id="backend">—</b></div>
+    <div id="decision" class="meta"></div>
+    <div id="timing" class="meta"></div>
+    <p class="note" id="migration" hidden>已迁移旧版配置。只能恢复 1.6.0 接管后记录过的系统值。</p>
+    <p class="note" id="warning" hidden>上次应用设置时有项目未生效，请查看日志或重新应用。</p>
+    <div class="btns"><button id="launch" class="primary">启动 DSH</button><button id="pause" class="ghost">暂停保活</button></div>
+    <div id="pauses" hidden><div class="btns"><button class="mini" data-pause="900">15 分钟</button><button class="mini" data-pause="3600">1 小时</button><button class="mini" data-pause="boot">至重启</button></div></div>
   </section>
-
-  <section class="card">
-    <div class="section-head">
-      <h2>运行策略</h2>
-      <span id="strategyHint" class="hint">读取中</span>
-    </div>
-
-    <div class="options" role="radiogroup" aria-label="运行策略">
-      <label class="option">
-        <input type="radio" name="strategy" value="auto">
-        <span class="radio"></span>
-        <span class="option-text">
-          <b>自动</b>
-          <small>识别当前容器，兼容 PRoot 与 tawcroot</small>
-        </span>
-      </label>
-      <label class="option">
-        <input type="radio" name="strategy" value="proot">
-        <span class="radio"></span>
-        <span class="option-text">
-          <b>PRoot</b>
-          <small>只检测 libproot 引擎，适合旧运行时</small>
-        </span>
-      </label>
-      <label class="option">
-        <input type="radio" name="strategy" value="tawcroot">
-        <span class="radio"></span>
-        <span class="option-text">
-          <b>tawcroot</b>
-          <small>只检测 libtawcroot 引擎，适合新运行时</small>
-        </span>
-      </label>
-      <label class="option">
-        <input type="radio" name="strategy" value="direct">
-        <span class="radio"></span>
-        <span class="option-text">
-          <b>直接引擎</b>
-          <small>只检测端口监听，无 PRoot/tawcroot 进程（2.x 开发者选项）</small>
-        </span>
-      </label>
-    </div>
-    <p class="note">切换策略只改变 watchdog 对引擎进程的检测方式，不会改动 DSH 的启动参数。</p>
+  <section class="card"><h2>自动恢复</h2><div id="automatic"></div>
+    <p class="note">“立即检查”只读取状态。自动重启仅适用于本机引擎，远程主机、手动停机或更新期间建议暂停。</p>
   </section>
-
-  <section class="card">
-    <h2>保活开关</h2>
-
-    <div class="row">
-      <div class="row-text"><b>关闭 phantom 限制</b><small>关闭系统的 phantom 进程清理</small></div>
-      <label class="switch"><input id="phantom" type="checkbox"><i></i></label>
-    </div>
-
-    <div class="row">
-      <div class="row-text"><b>加入 Doze 白名单</b><small>只豁免 DSH，其他 App 仍正常 Doze</small></div>
-      <label class="switch"><input id="doze" type="checkbox"><i></i></label>
-    </div>
-
-    <div class="row">
-      <div class="row-text"><b>省电无限制</b><small>AppOps、active bucket 与后台放行</small></div>
-      <label class="switch"><input id="battery" type="checkbox"><i></i></label>
-    </div>
-
-    <div class="row">
-      <div class="row-text"><b>App 被清理后拉起</b><small>检测到 App 进程不存在时重新启动它（受自动检查控制）</small></div>
-      <label class="switch"><input id="appRelaunch" type="checkbox"><i></i></label>
-    </div>
-
-    <div class="row">
-      <div class="row-text"><b>引擎掉线自动重启</b><small>默认关闭；App 存活但引擎连续掉线时 force-stop 并重启，可能与手动停止/引擎自更新冲突</small></div>
-      <label class="switch"><input id="engineRestart" type="checkbox"><i></i></label>
-    </div>
-
-    <div class="row">
-      <div class="row-text"><b>前台启动放行</b><small>AppOps START_FOREGROUND 与 set-inactive（SwipeUpClean 近似保护）</small></div>
-      <label class="switch"><input id="swipe" type="checkbox"><i></i></label>
-    </div>
-
-    <div class="row">
-      <div class="row-text"><b>自动检查</b><small>按间隔检查 App 与引擎，掉线就拉起</small></div>
-      <label class="switch"><input id="autocheck" type="checkbox"><i></i></label>
-    </div>
-
-    <div class="row">
-      <div class="row-text"><b>检查间隔</b><small>30–3600 秒，修改后立即生效</small></div>
-      <div class="inline">
-        <input id="interval" type="number" min="30" max="3600" step="10" inputmode="numeric">
-        <span class="unit">秒</span>
-        <button id="saveInterval" class="mini" type="button">保存</button>
-      </div>
-    </div>
-
-    <div class="row">
-      <div class="row-text"><b>显示高级设置</b><small>关闭后只保留常用开关</small></div>
-      <label class="switch"><input id="showAdvanced" type="checkbox"><i></i></label>
+  <section class="card"><h2>系统设置</h2><div id="system"></div>
+    <p class="note">一键保护启用 Doze 豁免、后台与前台放行、巡检和应用拉起。撤销时恢复这五项原值。最近任务锁定仍需在系统里操作。</p>
+    <div class="btns"><button class="ghost" id="apply">重新应用</button><button class="ghost" id="sys">应用设置</button></div>
+  </section>
+  <section class="card"><div id="more"></div>
+    <div id="advanced" hidden>
+      <div class="row"><label for="strategy">运行策略</label><select id="strategy">
+        <option value="auto">自动</option><option value="proot">PRoot</option><option value="tawcroot">tawcroot</option><option value="direct">直接引擎</option>
+      </select></div>
+      <p class="note">策略仅用于核对后端，指定容器无法确认时跳过重启。未见容器时的直接引擎为推测。</p>
+      <div id="tuning"></div>
+      <h2 class="sub">运行记录</h2>
+      <div id="details"></div>
+      <div class="btns"><button id="log" class="ghost">查看日志</button><button id="force" class="ghost danger">强制重启</button></div>
+      <pre id="logBox" class="log" hidden></pre>
     </div>
   </section>
-
-  <section id="advanced" class="card">
-    <h2>高级设置</h2>
-    <div class="kv"><span>phantom 当前值</span><b id="phantomSetting">—</b></div>
-    <div class="kv"><span>max_phantom_processes</span><b id="maxPhantom">—</b></div>
-    <div class="kv"><span>standby bucket</span><b id="bucket">—</b></div>
-    <div class="kv"><span>引擎端口</span><b id="portView">—</b></div>
-    <div class="kv"><span>连续失败</span><b id="failView">—</b></div>
-
-    <div class="row">
-      <div class="row-text"><b>引擎端口</b><small>默认 3080，按本机 DSH 引擎实际端口填写</small></div>
-      <div class="inline">
-        <input id="port" type="number" min="1" max="65535" step="1" inputmode="numeric">
-        <button id="savePort" class="mini" type="button">保存</button>
-      </div>
-    </div>
-
-    <div class="row">
-      <div class="row-text"><b>启动宽限</b><small>App 启动或 PID 变化后等待多久再判定引擎掉线（30–3600 秒）</small></div>
-      <div class="inline">
-        <input id="grace" type="number" min="30" max="3600" step="10" inputmode="numeric">
-        <span class="unit">秒</span>
-        <button id="saveGrace" class="mini" type="button">保存</button>
-      </div>
-    </div>
-
-    <div class="row">
-      <div class="row-text"><b>连续失败次数</b><small>连续几次检测不到引擎才重启（1–10，默认 2）</small></div>
-      <div class="inline">
-        <input id="failThreshold" type="number" min="1" max="10" step="1" inputmode="numeric">
-        <button id="saveFailThreshold" class="mini" type="button">保存</button>
-      </div>
-    </div>
-
-    <div class="btns">
-      <button id="apply" class="primary" type="button">应用全部</button>
-      <button id="check" class="ghost" type="button">立即检查</button>
-    </div>
-    <div class="btns">
-      <button id="launch" class="ghost" type="button">启动 DSH</button>
-      <button id="sys" class="ghost" type="button">系统应用设置</button>
-    </div>
-
-    <button id="showLog" class="link" type="button">查看最近日志</button>
-    <pre id="logBox" class="log hidden"></pre>
-    <p class="note">最近任务锁定由桌面或系统管理，模块无法替你点击；这里做的是 Doze、AppOps、active bucket 与掉线拉起。</p>
-  </section>
-
-  <footer>本地模块 · <span id="ver">v1.5.0</span></footer>
-</div>
+  <button id="restore" class="ghost wide">停用保活并还原系统设置</button>
+  <footer>卸载前请先还原，再检查执行结果。<br>主用户 · 仅本机处理 · v1.6.3</footer>
+</main>
+<dialog id="confirm"><h2 id="ask"></h2><p id="why"></p>
+  <div class="btns"><button id="cancel" class="ghost">取消</button><button id="ok" class="primary">确认</button></div>
+</dialog>
 <script src="app.js"></script>
 </body>
 </html>

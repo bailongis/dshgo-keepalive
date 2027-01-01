@@ -1,6 +1,6 @@
 {
-  "version": "v1.5.0",
-  "versionCode": 10,
-  "zipUrl": "https://github.com/bailongis/dshgo-keepalive/releases/download/v1.5.0/dsh-keepalive-1.5.0.zip",
+  "version": "v1.6.3",
+  "versionCode": 14,
+  "zipUrl": "https://github.com/bailongis/dshgo-keepalive/releases/download/v1.6.3/dsh-keepalive-1.6.3.zip",
   "changelog": "https://raw.githubusercontent.com/bailongis/dshgo-keepalive/main/CHANGELOG.md"
 }
