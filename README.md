@@ -1,131 +1,132 @@
 # DSH Go Keep Alive
 
-给 **DSH Go**（Android 手机 App）用的 root 后台保活模块：通过 phantom 限制、Doze 白名单、省电策略和 watchdog，尽量维持 App 与容器引擎（`libproot` / `libtawcroot`）存活，并在被清理后尝试自动拉起。
+**v1.6.3 · versionCode 14 · 模块 ID `dsh_keepalive`**
 
-> 包名：`io.github.ccch1mneyyy.dsh_app`  
-> 作者：**bailongis**  
-> 适用：SukiSU / KernelSU / Magisk（模块格式通用），需要 root  
-> 先说清楚：**没有任何模块能保证 App 绝对不被系统杀死**。强行停止、清理全部、LMK 内存回收都能杀；这个模块做的是“尽量保活 + 被清后尽快拉回来”。
+面向 Android 主用户的 DSH Go 后台巡检模块。可在应用进程消失时尝试重新打开应用，检查本机引擎的监听归属与 HTTP 响应，并通过 WebUI 管理后台权限。目标包名为 `io.github.ccch1mneyyy.dsh_app`。
 
-## v1.4 新增：PRoot / tawcroot 双策略
+> 这是在 1.5.0 安装包基础上重构的测试版。已通过 21 项 Linux 模拟测试和 JavaScript 语法检查，尚未验证浏览器交互和 Android 真机刷入。系统休眠、厂商后台策略和权限限制仍可能导致巡检延迟、命令失败或应用无法拉起。
 
-- WebUI 增加 **运行策略**：自动、PRoot、tawcroot 三选一
-- 自动模式同时识别 `libproot.so` 与 `libtawcroot.so`，适合不确定当前容器的情况
-- PRoot 模式只检测 `libproot.so`；tawcroot 模式只检测 `libtawcroot.so`
-- watchdog 读取同一份策略，被清理后仍按所选后端判断引擎是否掉线
-- WebUI 改为白色主题，去掉作者名，只保留功能信息
+## 下载与安装
 
-## v1.3 新增：WebUI 管理界面
+[查看已发布版本](https://github.com/bailongis/dshgo-keepalive/releases) · [查看更新记录](CHANGELOG.md)
 
-安装后，在 SukiSU / KernelSU / Magisk 的模块页点 **打开**，就能进入管理界面，不用再手敲命令。
+主分支可能领先于正式版。请核对下载文件名和版本号。自行构建 1.6.3 时，在项目根目录运行 `python3 build.py`，安装包位于 `dist/`。
 
-界面里可以：
+**切换引擎端口前，请关闭“引擎掉线自动重启”。** 当前版本按应用进程累计失败次数。同一进程切换端口时，新端口可能沿用旧端口的失败记录。确认新端口健康后再按需开启。
 
-- 切换 **运行策略**：自动 / PRoot / tawcroot
-- 开关 **关闭 phantom 进程限制**
-- 开关 **加入 Doze 白名单**
-- 开关 **省电无限制**（AppOps + active bucket + 后台放行）
-- 开关 **SwipeUpClean 保护**（系统没有公开白名单，靠“被清后自动拉起”）
-- 开关 **自动检查**，并自定义 **30–3600 秒** 检查间隔
-- 一键 **锁定**：Doze + 省电无限制 + phantom + 自动拉起
-- **应用全部**、**立即检查**、**启动 DSH**、**打开系统应用设置**
-- **显示高级设置**：关闭后只保留常用开关（简洁模式），再打开恢复完整设置
-- 查看最近日志
+### 安装与升级
 
-> HyperOS 的“最近任务锁定”由桌面/系统管理，模块无法用命令替你点那个锁；这里做的是 AppOps + Doze + active bucket + 被清后自动拉起。想彻底防划卡，仍需在最近任务里手动上锁。
+1. 确认主用户已安装 DSH Go，能手动启动。准备支持模块与 WebUI 的 KernelSU 或 SukiSU 管理器。模块使用管理器提供的 root shell 和 `ksu.exec`。
+2. 在管理器中选择 **dsh-keepalive-1.6.3.zip**。带 `-source` 的压缩包用于开发，不能直接刷入。请勿在应用执行重要任务时升级或测试强制重启。
+3. 重启设备，首次解锁主用户后打开模块 WebUI，点击“立即检查”。核对 PID、实际端口、引擎状态和巡检心跳。手动检查不启动、停止或重启应用，也不增加失败次数。
+4. 初次使用建议保留“自动”策略和默认阈值。确认使用本机引擎、端口和健康状态正确后，再自行决定是否启用“引擎掉线自动重启”。
 
-## 文件
+**从 1.5.0 升级**时，安装脚本仅在新配置尚不存在时，从旧模块目录迁移 `config.conf`。旧开关会保留，包括全局 phantom 和引擎重启。新安装才使用下表的默认值。旧脚本没有保存系统原值，若当前值已经等于目标值，模块不会虚构一份备份。旧版 Download 目录中的历史日志不会被删除。
 
-```
-dsh_keepalive/
-├── module.prop
-├── service.sh          # 开机 late_start：应用设置 + 启动 watchdog
-├── control.sh          # WebUI 调用的控制脚本
-├── config.conf         # 开关与间隔（WebUI 会改写）
-├── uninstall.sh
-└── webroot/
-    ├── index.html
-    ├── style.css
-    └── app.js
-```
+## 按使用场景选择
 
-配置在 `/data/adb/modules/dsh_keepalive/config.conf`：
+| 场景 | 建议 |
+| --- | --- |
+| 日常本机运行 | 保留自动巡检和应用拉起，先观察日志，默认关闭自动强停 |
+| 仅用远程主机 | 关闭引擎自动重启。本机未监听可能完全正常 |
+| 更新运行环境、手动停机、维护工作区 | 先暂停 15 分钟、1 小时或至设备重启，也可随时恢复 |
+| 不想被自动切回前台 | 关闭“应用消失后拉起”，并确认引擎自动重启也已关闭 |
+| 彻底停止 | 选择“停用保活并还原系统设置”，核对执行结果后再卸载 |
 
-```ini
-STRATEGY=auto
-PHANTOM=1
-DOZE=1
-BATTERY=1
-SWIPE=1
-AUTOCHECK=1
-INTERVAL=300
-SHOW_ADVANCED=1
-APP_RELAUNCH=1
-ENGINE_RESTART=0
-PORT=3080
-GRACE=180
-FAIL_THRESHOLD=2
-```
+**一键保护**会记录并启用 Doze 豁免、后台放行、前台服务放行、自动巡检和应用拉起，撤销时恢复原来五项配置。启用期间这五项单独锁定。它不启用全局 phantom 调整或引擎强制重启，也不会代替桌面锁定最近任务。暂停只影响自动动作，已应用的系统设置仍保留。
 
-> v1.5 起：`APP_RELAUNCH=1` 只在 App 进程缺失时拉起；`ENGINE_RESTART=0` 为默认保守值，App 存活但引擎掉线时不会 force-stop 重启（适合 DSH Go 2.x 手动停止引擎、远程主机、酒馆模式、引擎自更新等场景）。需要在引擎掉线时自动重启，可在 WebUI 打开“引擎掉线自动重启”。`GRACE` 是 App 启动或 PID 变化后的宽限秒数，`FAIL_THRESHOLD` 是连续失败次数，`PORT` 是引擎监听端口（默认 3080，直接引擎模式也靠它检测）。
+## 如何判断和恢复
 
-## 升级
+- 通过包管理器获取主用户 UID，核对主进程归属。仅参考同 UID 的 PRoot / tawcroot 进程。看不到容器且检测到监听时，“直接引擎”属于推测。
+- 尝试从同 UID 的 dsh 或 node 进程中识别 `dsh web --port` 参数，兼容新版入口 `@deepseek-ai/dsh/lib/bin.js`。无法识别时使用备用端口。同 UID 存在多个不同端口的引擎时优先使用配置端口；无法确定目标端口时标记为 `unknown`，不自动强停。进程改名、参数被包装或不同网络命名空间也会影响判断，可在 DSH Go 本机引擎页核实实际端口。
+- 解析 `/proc/net/tcp` 和存在的 `tcp6` 表中的本地端口、LISTEN 状态和 UID，支持 IPv4/IPv6 回环与通配地址。其他 UID 占用显示端口冲突。进程、归属或读取结果无法确认时跳过自动强停。
+- 端口识别或 `/proc` 读取不完整、以及访问 `/proc/net/tcp` 失败时，状态保持 `unknown`，不会仅凭备用端口没有监听就自动强停。
+- `pidof` 不可用或未返回应用进程时，会按同 UID 和进程名从 `ps` 回退查找；后端字段无法识别时按 `unknown` 处理，避免显示空值。
+- 开启 HTTP 探测时，向本机回环地址发送无凭据的 `HEAD /`；仅监听 `::1` 时使用 `http://[::1]:端口/`，双栈监听时依次尝试 IPv4 与 IPv6 回环。优先使用 curl，也可使用 nc 与 timeout。1xx 至 4xx 响应（含 401 和 403）表示 HTTP 层有响应，不能证明模型、会话或任务可用。超时、无有效响应或 5xx 视为异常。缺少探测工具或工具执行失败（如退出 126/127）时记为 `unverified`，不自动强停，可手动改为仅核对监听。
+- 应用消失时，在允许拉起且主用户已解锁、位于前台的条件下尝试启动。无法区分用户主动关闭和系统清理。正常巡检默认每 300 秒一次，启动宽限内和连续异常复核时每 30 秒一次。调小间隔会增加唤醒和命令开销。
+- 自动强停要同时满足引擎重启已开启、当前 PID 曾被巡检确认健康、启动宽限结束、策略匹配、连续异常达到阈值、冷却和窗口允许。恢复前再次核对进程、UID 与状态。启用此功能仍可能打断用户刚刚主动停止或更新的本地任务。首次启动一直不成功时仅提示，不会反复强停。
+- **强制重启会结束整个 DSH Go 应用，可能丢失运行中的任务。** 在高级设置二次确认后可跳过暂停、宽限和连续失败要求。仍需确认目标进程、主用户状态与限流预算。启动成功仅表示已观测到应用进程。
+- 自动拉起和重启尝试共用冷却与滚动窗口，失败也计入。窗口过期或持续健康达到一个窗口后清空相应计数。设备重启后重置本次开机统计。更改配置会唤醒正在休眠的巡检，关闭巡检会退出循环。
 
-模块内置 `update.json`，KernelSU / SukiSU 管理器会直接提示新版本。升级包不包含 `config.conf`，你已有的策略、开关和间隔不会被覆盖；安装后按管理器提示重启即可，旧 watchdog 会被 `customize.sh` 和新的 `service.sh` 停掉。
+## 配置速查
 
-## 安装
+配置保存在 `/data/adb/dsh_keepalive/config.conf`，建议通过 WebUI 修改。键名固定，布尔值使用 0 或 1。配置以数据方式解析，不执行其中的命令。
 
-1. 下载 Release 里的 `dsh-keepalive-<version>.zip`
-2. SukiSU / KernelSU / Magisk → 模块 → 从本地安装 → 选 zip
-3. 重启手机
-4. 打开模块页 → **打开** → 进入 WebUI
+| 键 | 新装默认 | 作用或范围 |
+| --- | --- | --- |
+| STRATEGY | auto | auto / proot / tawcroot / direct，只筛选检测结果，不修改引擎启动方式 |
+| AUTOCHECK | 1 | 自动巡检 |
+| APP_RELAUNCH | 1 | 应用进程消失后尝试打开，可能切到前台 |
+| ENGINE_RESTART | 0 | 允许引擎异常时强停并重新打开应用 |
+| HTTP_CHECK | 1 | 本机 HTTP 探测 |
+| PORT | 3080 | 备用端口，1–65535 |
+| INTERVAL | 300 | 正常巡检秒数，30–3600 |
+| GRACE | 180 | 发现新 PID 后的宽限秒数，30–3600 |
+| FAIL_THRESHOLD | 2 | 连续失败次数，1–10 |
+| RESTART_COOLDOWN | 600 | 两次恢复尝试的最短秒数，60–86400 |
+| MAX_RESTARTS | 3 | 窗口内尝试上限，1–10 |
+| RESTART_WINDOW | 1800 | 滚动窗口秒数，300–86400 |
+| PHANTOM | 0 | 全局修改进程监控和 phantom 数量上限，会影响其他应用 |
+| DOZE | 1 | DSH Go 用户白名单 |
+| BATTERY | 1 | 后台 AppOps 与 active 待机分组 |
+| SWIPE | 1 | 放行 START_FOREGROUND，无法阻止厂商清理 |
+| SHOW_ADVANCED | 1 | 显示高级设置 |
 
-不想重启的话，装完手动跑一次：
+`PRESET` 用于保存一键保护前的开关组合，请勿手动编辑。无效配置项读取时忽略，命令行设置无效值会返回错误。
 
-```sh
-su -c 'sh /data/adb/modules/dsh_keepalive/service.sh'
-```
+## 系统设置和卸载
 
-## 验证
+模块不再将关闭开关解释为强制设置 rare 或 inactive。每项修改前读取原值并记录到 `/data/adb/dsh_keepalive/original/`，写入后重新读取。原值不可读时跳过并报告。系统状态与配置意图可能不同，界面会显示最近的应用错误。
 
-```sh
-su -c 'cat /data/adb/modules/dsh_keepalive/watchdog.pid'
-su -c 'ps -A -o PID,PPID,ETIME,ARGS | grep -E "dsh_app|libproot|libtawcroot"'
-cat /sdcard/Download/DSH-Go/keepalive.log
-```
+1. 主用户解锁后，在 WebUI 底部选择 **停用保活并还原系统设置**，确认结果。当前值仍与模块写入值一致的项目才会还原。系统或用户后来修改的值会保留。
+2. 若提示失败，先检查日志和实际值，确认系统服务可用后再次执行还原。直接禁用模块无法触发主动还原。
+3. 再从管理器卸载并重启。卸载脚本也会尝试还原。若管理器在系统服务不可用时卸载，会保留未还原的私有备份。可重新安装同版本，重启解锁后再次执行还原。未核对前请勿删除私有目录。
 
-正常时：watchdog 的 PPID 是 1；能同时看到 `dsh_app` 与 `libproot` 或 `libtawcroot`；日志有 `service.sh start`、`watchdog started`。
+## 排查与命令行
 
-WebUI 里点“立即检查”也会输出 `app=1 engine=1 watchdog=1`。
+在主用户的 root shell 中运行，无需授予 DSH Go 本身 root 权限。
 
-## 日志
+~~~sh
+ctl=/data/adb/modules/dsh_keepalive/control.sh
+sh "$ctl" status
+sh "$ctl" check
+sh "$ctl" log
+sh "$ctl" set interval 300
+sh "$ctl" pause 900
+sh "$ctl" pause 0
+~~~
 
-`/sdcard/Download/DSH-Go/keepalive.log`
+- `status` 和 `check` 输出 JSON。界面显示的是最近一次读取的快照，返回页面或点击立即检查可刷新。“当前进程已观测”从巡检发现该 PID 起算。
+- `apply` 核对所有系统开关，`preset` 切换一键保护，`launch` 请求打开应用，`restore` 停用并还原。暂停参数还支持 `3600` 和 `boot`。失败时查看标准错误和退出码。
+- 心跳超出预计巡检时间 60 秒会标记异常。可在主用户解锁后重新应用并查看日志。模块依赖 shell、awk、flock、ps、pidof、Android 系统命令与相应权限，部分工具可由管理器 BusyBox 提供。权限、SELinux、ROM 命令差异或管理器限制都可能影响结果。
+- 私有日志 `/data/adb/dsh_keepalive/keepalive.log` 达到 256 KiB 后在下次写入时轮转，保留一份旧文件。WebUI 显示当前文件末尾 80 行。日志包含时间、端口、PID、状态变更和恢复原因，不记录启动凭据或完整命令行。分享前请自行审阅。
+- 本模块只针对 Android 主用户 0，不支持多开或工作资料。没有常驻唤醒锁，设备深度休眠时巡检可能延后。不会保证绝对保活。
 
-普通用户读不了就用：
+## 源码与构建
 
-```sh
-su -c 'cat /sdcard/Download/DSH-Go/keepalive.log'
-```
+| 文件 | 职责 |
+| --- | --- |
+| `customize.sh`、`service.sh`、`uninstall.sh` | 迁移配置、开机解锁后初始化、尽力清理 |
+| `control.sh` | 控制入口、参数校验、状态输出与 WebUI 调用 |
+| `lib/storage.sh`、`lib/policy.sh` | 互斥、配置和状态、设置备份及恢复 |
+| `lib/probe.sh`、`lib/watch.sh` | 身份核验、健康检查、巡检和恢复限流 |
+| `webroot/` | 本地 HTML、CSS 和 JavaScript，支持系统深色配色 |
+| `tests/` | Linux 模拟系统命令、状态机和可选 WebUI 测试 |
+| `build.py` | 验证版本，固定路径、时间戳和权限，构建两个 ZIP |
 
-## 卸载
+在源码根目录执行。构建只需 Python 3。脚本测试需要 Linux、可读的 /proc、sh、flock 和常用命令。UI 自动化另需 Python Playwright 和可运行的 Chromium。
 
-模块页直接卸载，或：
+~~~sh
+python3 tests/test.py
+node --check webroot/app.js
+python3 tests/ui.py
+python3 build.py
+~~~
 
-```sh
-su -c 'rm -rf /data/adb/modules/dsh_keepalive'
-```
+构建产物默认写入 `dist/`。安装包根目录直接包含 `module.prop`，源码包另含文档和测试。传入 `--release-url` 和实际发布文件所在的 HTTPS 目录可生成 `update.json`，请保证同一目录有安装包和 `CHANGELOG.md`。脚本不会上传文件或修改远端仓库。保留原模块更新地址，发布前请核对远端版本号与下载路径。
 
-卸载脚本会先杀掉 watchdog。
-
-## 限制
-
-- **挡不住**系统设置里的“强行停止”；被 force-stop 后 watchdog 可能拉不起来，需要手动打开一次
-- 挡不住 ROM 禁止后台启动；需要同时在系统设置里给 DSH 开自启动/后台运行
-- 你主动把 App 从最近任务划掉，watchdog 也会把它拉回来；不想要就关掉“自动检查”
-- Android 没有公开的“SwipeUpClean 白名单”API；本模块用 AppOps + Doze + active bucket + 自动拉起做近似保护
-- root 脚本有风险，先看代码再装；不同 ROM 行为可能不同
+参考项目：[DSH Go](https://github.com/ccch1mneyyy/dsh-Go) · [模块仓库](https://github.com/bailongis/dshgo-keepalive) · [KernelSU 模块开发指南](https://kernelsu.org/zh_CN/guide/module.html)
 
 ## 创作说明
 
-本模块由 **DeepSeek 辅助创作**：需求、系统行为确认、脚本与 WebUI 初稿在 DeepSeek 协助下完成，作者 **bailongis** 负责实际测试、调整与发布。
+由 DeepSeek与 ChatGPT 共同构建

@@ -1,46 +1,53 @@
 #!/usr/bin/env python3
-"""Build the flashable module zip (scripts + WebUI + default config)."""
-import os
+"""Build reproducible manager and source archives without third-party dependencies."""
+from hashlib import sha256
+from pathlib import Path
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+from argparse import ArgumentParser
+import json
 import re
-import zipfile
+import stat
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
-TOP_FILES = ("module.prop", "service.sh", "control.sh", "uninstall.sh", "customize.sh")
-EXEC_FILES = {"service.sh", "control.sh", "uninstall.sh", "customize.sh"}
-
-
-def main():
-    with open(os.path.join(ROOT, "module.prop"), encoding="utf-8") as f:
-        text = f.read()
-    version = re.search(r"^version=(.+)$", text, re.M).group(1).strip()
-    out = os.path.join(ROOT, f"dsh-keepalive-{version}.zip")
-
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for name in TOP_FILES:
-            path = os.path.join(ROOT, name)
-            info = zipfile.ZipInfo(name)
-            info.external_attr = (0o755 if name in EXEC_FILES else 0o644) << 16
-            info.compress_type = zipfile.ZIP_DEFLATED
-            z.writestr(info, open(path, "rb").read())
-
-        webroot = os.path.join(ROOT, "webroot")
-        for dirpath, dirnames, filenames in os.walk(webroot):
-            dirnames.sort()
-            rel_dir = os.path.relpath(dirpath, ROOT).replace(os.sep, "/")
-            if rel_dir != "webroot":
-                info = zipfile.ZipInfo(rel_dir + "/")
-                info.external_attr = (0o755 | 0o040000) << 16
-                z.writestr(info, b"")
-            for filename in sorted(filenames):
-                path = os.path.join(dirpath, filename)
-                rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
-                info = zipfile.ZipInfo(rel)
-                info.external_attr = 0o644 << 16
-                info.compress_type = zipfile.ZIP_DEFLATED
-                z.writestr(info, open(path, "rb").read())
-
-    print(f"built {out} ({os.path.getsize(out)} bytes)")
+root = Path(__file__).resolve().parent
+parser = ArgumentParser()
+parser.add_argument("--out", type=Path, default=root/"dist")
+parser.add_argument("--release-url", help="HTTPS directory for the actual published ZIP and changelog")
+args = parser.parse_args()
+args.out.mkdir(parents=True, exist_ok=True)
+prop = dict(line.split("=",1) for line in (root/"module.prop").read_text(encoding="utf8").splitlines() if "=" in line)
+version = prop["version"]
+if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+",version):
+    raise ValueError("Invalid version")
+name = f"dsh-keepalive-{version}"
+module = ("module.prop service.sh control.sh customize.sh uninstall.sh lib/storage.sh "
+          "lib/policy.sh lib/probe.sh lib/watch.sh webroot/index.html webroot/app.js webroot/style.css").split()
+sources = module + "README.md CHANGELOG.md tests/android.sh tests/timing.sh tests/test.py tests/ui.py build.py".split()
+for f in ("webroot/index.html","control.sh","README.md","CHANGELOG.md"):
+    if version not in (root/f).read_text(encoding="utf8"):
+        raise ValueError(f"Inconsistent version in {f}")
 
 
-if __name__ == "__main__":
-    main()
+def archive(filename, files, prefix=""):
+    target=args.out/filename
+    with ZipFile(target,"w") as z:
+        for item in sorted(files):
+            info=ZipInfo(prefix+item)
+            info.create_system=3
+            mode=0o755 if item.endswith(".sh") or item=="build.py" else 0o644
+            info.external_attr=(stat.S_IFREG | mode) << 16
+            raw=(root/item).read_bytes().replace(b"\r\n",b"\n")
+            z.writestr(info,raw,compress_type=ZIP_DEFLATED,compresslevel=9)
+    with ZipFile(target) as z:
+        assert z.testzip() is None and len(z.namelist())==len(files)
+    print(sha256(target.read_bytes()).hexdigest(),filename)
+
+
+archive(name+".zip",module)
+archive(name+"-source.zip",sources,name+"/")
+if args.release_url:
+    base=args.release_url.rstrip("/")
+    if not base.startswith("https://"):
+        raise ValueError("Expected an HTTPS release directory")
+    manifest=dict(version=version,versionCode=int(prop["versionCode"]),
+                  zipUrl=f"{base}/{name}.zip",changelog=f"{base}/CHANGELOG.md")
+    (args.out/"update.json").write_text(json.dumps(manifest,indent=2)+"\n",encoding="utf8")
